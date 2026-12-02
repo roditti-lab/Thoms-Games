@@ -2113,6 +2113,10 @@ requestAnimationFrame(frame);
 /* blues vs reds: the button sits on the corner of the menu and pause panels */
 .panel{position:relative}
 .panel>.gl-btn{position:absolute;top:-16px;right:-16px;width:62px;height:62px;border:3px solid #fff;z-index:2}
+/* smart miner: the button sits in the top corner of the title screen and on the corner of the pause dialog */
+.title-screen>.gl-btn{position:fixed;top:max(13px,env(safe-area-inset-top));right:max(24px,env(safe-area-inset-right));z-index:92}/* above the title page (90), under How to play (95) */
+.gl-host{position:relative}
+.gl-host>.gl-btn{position:absolute;top:-16px;right:-16px;width:62px;height:62px;border:3px solid #fff;z-index:2}
 </style>
 <script>
 (function () {
@@ -2139,7 +2143,34 @@ requestAnimationFrame(frame);
     b.addEventListener('click', function (ev) { ev.stopPropagation(); goHome(); });
     return b;
   }
+  // Smart Miner draws its screens into #ui while it runs, so the button is placed again whenever one appears.
+  function mountMiner(ui) {
+    var queued = 0;
+    function place() {
+      queued = 0;
+      var ts = ui.querySelector('.title-screen');
+      if (ts && !ts.querySelector(':scope > .gl-btn')) ts.appendChild(make());
+      var ds = ui.querySelectorAll('.dialog');
+      for (var i = 0; i < ds.length; i++) {
+        if (ds[i].querySelector('[data-ui="resume"]') && !ds[i].querySelector(':scope > .gl-btn')) {
+          ds[i].classList.add('gl-host');
+          ds[i].insertBefore(make(), ds[i].firstChild);
+        }
+      }
+    }
+    new MutationObserver(function (ms) {
+      if (queued) return;
+      for (var i = 0; i < ms.length; i++) {
+        for (var j = 0; j < ms[i].addedNodes.length; j++) {
+          if (ms[i].addedNodes[j].nodeType === 1) { queued = setTimeout(place, 30); return; }
+        }
+      }
+    }).observe(ui, { childList: true, subtree: true });
+    place();
+  }
   function mount() {
+    var ui = document.querySelector('#ui.sm-ui');
+    if (ui) { if (!ui.dataset.glMounted) { ui.dataset.glMounted = '1'; mountMiner(ui); } return true; }
     if (document.querySelector('.gl-btn')) return true;
     var title = document.querySelector('.topbar-in > .title');
     if (title) {
